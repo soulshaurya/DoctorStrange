@@ -3,34 +3,128 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>naruto</title>
-  
+  <title>Doctor Strange</title>
+
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 
   <style>
-    body { margin: 0; overflow: hidden; background-color: black; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; }
+
     #v_src, #out {
       position: absolute; top: 0; left: 0;
       width: 100vw; height: 100vh;
-      object-fit: cover; transform: scaleX(-1);
+      object-fit: cover;
+      transform: scaleX(-1);
     }
     #out { z-index: 2; pointer-events: none; }
+
+    /* Dark cinematic overlay */
     .darkness {
       position: absolute; top: 0; left: 0;
       width: 100vw; height: 100vh;
-      background: rgba(10, 5, 0, 0.3);
-      mix-blend-mode: multiply; pointer-events: none; z-index: 5;
+      background: rgba(5, 0, 15, 0.35);
+      mix-blend-mode: multiply;
+      pointer-events: none; z-index: 5;
     }
+
+    /* subtle dark vignette + techy tint */
+    .vignette {
+      position: absolute; top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      background:
+        radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.55) 100%),
+        linear-gradient(180deg, rgba(0,200,255,0.04) 0%, transparent 40%, transparent 60%, rgba(255,140,0,0.06) 100%);
+      pointer-events: none; z-index: 6;
+    }
+
+    /* ── Techy HUD corner brackets ── */
+    .hud-corner {
+      position: absolute;
+      width: 80px; height: 80px;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .hud-corner svg { width: 100%; height: 100%; }
+    .hud-corner.tl { top: 18px;    left: 18px; }
+    .hud-corner.tr { top: 18px;    right: 18px;  transform: scaleX(-1); }
+    .hud-corner.bl { bottom: 18px; left: 18px;   transform: scaleY(-1); }
+    .hud-corner.br { bottom: 18px; right: 18px;  transform: scale(-1,-1); }
+
+    /* ── Title ── */
+    #title {
+      position: absolute;
+      top: 22px; left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Georgia', serif;
+      font-size: 32px;
+      letter-spacing: 6px;
+      font-style: italic;
+      background: linear-gradient(180deg, #ffe599 0%, #ff9500 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 12px rgba(255,140,0,0.6));
+      z-index: 30;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+    #creator {
+      position: absolute;
+      bottom: 22px; right: 22px;
+      z-index: 40;
+      pointer-events: none;
+      user-select: none;
+      text-align: right;
+      line-height: 1.3;
+    }
+    #creator .label {
+      display: block;
+      font-family: 'Courier New', monospace;
+      font-size: 9px;
+      letter-spacing: 4px;
+      color: rgba(0, 220, 255, 0.55);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    #creator .name {
+      display: block;
+      font-family: 'Georgia', serif;
+      font-size: 13px;
+      letter-spacing: 3px;
+      font-style: italic;
+      background: linear-gradient(90deg, #ff9500, #ffe066, #ff9500);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shine 3s linear infinite;
+      text-transform: uppercase;
+    }
+    @keyframes shine {
+      0%   { background-position: 0%   center; }
+      100% { background-position: 200% center; }
+    }
+
+    /* FX video elements */
     .fx {
-      position: absolute; height: auto; top: 0; left: 0;
+      position: absolute;
       transform: translate(-50%, -50%);
-      pointer-events: none; display: none;
-      mix-blend-mode: screen; z-index: 20;
+      pointer-events: none;
+      display: none;
+      mix-blend-mode: screen;
+      z-index: 20;
     }
-    #n { width: 1600px; }
-    #s { width: 2400px; }
+
+    /* Single hand — portal ring (Dr. Strange2.mp4) */
+    #single { width: 680px; }
+
+    /* Both hands — full sling ring portal (Dr. Strange1.mp4) */
+    #both { width: 1400px; }
+
   </style>
 </head>
 <body>
@@ -38,126 +132,199 @@
   <video id="v_src" autoplay playsinline></video>
   <canvas id="out"></canvas>
   <div class="darkness"></div>
+  <div class="vignette"></div>
+  <!-- HUD corner brackets (all 4 corners) -->
+  <div class="hud-corner tl">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="0,40 0,0 40,0" stroke="#00ffe7" stroke-width="2" opacity="0.7"/>
+      <polyline points="0,0 12,0" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <polyline points="0,0 0,12" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <circle cx="0" cy="0" r="3" fill="#00ffe7" opacity="0.8"/>
+    </svg>
+  </div>
+  <div class="hud-corner tr">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="0,40 0,0 40,0" stroke="#00ffe7" stroke-width="2" opacity="0.7"/>
+      <polyline points="0,0 12,0" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <polyline points="0,0 0,12" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <circle cx="0" cy="0" r="3" fill="#00ffe7" opacity="0.8"/>
+    </svg>
+  </div>
+  <div class="hud-corner bl">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="0,40 0,0 40,0" stroke="#00ffe7" stroke-width="2" opacity="0.7"/>
+      <polyline points="0,0 12,0" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <polyline points="0,0 0,12" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <circle cx="0" cy="0" r="3" fill="#00ffe7" opacity="0.8"/>
+    </svg>
+  </div>
+  <div class="hud-corner br">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="0,40 0,0 40,0" stroke="#00ffe7" stroke-width="2" opacity="0.7"/>
+      <polyline points="0,0 12,0" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <polyline points="0,0 0,12" stroke="#ff9500" stroke-width="3" opacity="0.9"/>
+      <circle cx="0" cy="0" r="3" fill="#00ffe7" opacity="0.8"/>
+    </svg>
+  </div>
 
-  <video id="n" class="fx" src="assets/naruto.mp4" muted autoplay loop playsinline></video>
-  <video id="s" class="fx" src="assets/sasuke.mp4" muted autoplay loop playsinline></video>
+  <!--
+    Dr. Strange2.mp4 → single hand open  (portal ring spark)
+    Dr. Strange1.mp4 → both hands open   (full sling ring portal)
+  -->
+  <video id="single" class="fx" src="assets/Dr.Strange2.mp4" muted playsinline loop></video>
+  <video id="both"   class="fx" src="assets/Dr.Strange1.mp4" muted playsinline loop></video>
+
+  <div id="title">Doctor Strange</div>
+
+  <!-- Creator watermark bottom-right -->
+  <div id="creator">
+    <span class="label">crafted by</span>
+    <span class="name">✦ Shaurya Kant Gautam ✦</span>
+  </div>
 
   <script>
-    const vElement = document.getElementById('v_src');
-    const cElement = document.getElementById('out');
-    const ctx = cElement.getContext('2d');
-    const n = document.getElementById('n');
-    const s = document.getElementById('s');
+    const vEl   = document.getElementById('v_src');
+    const cEl   = document.getElementById('out');
+    const ctx   = cEl.getContext('2d');
+    const vSingle = document.getElementById('single');
+    const vBoth   = document.getElementById('both');
 
-    let pwr = [0, 0]; 
-    let wasOpen = [false, false];
+    /* ── power levels for smooth fade ── */
+    let pwrSingle = 0;
+    let pwrBoth   = 0;
 
-    function checkOpen(pts) {
-        let count = 0;
-        const wrist = pts[0];
-        const tips = [8, 12, 16, 20];
-        const pips = [6, 10, 14, 18];
-        for (let i = 0; i < tips.length; i++) {
-            const tip = pts[tips[i]];
-            const pip = pts[pips[i]];
-            if (Math.hypot(tip.x - wrist.x, tip.y - wrist.y) > Math.hypot(pip.x - wrist.x, pip.y - wrist.y)) count++;
-        }
-        return count >= 3;
+    /* track previous hand count to detect fresh "both hands" moment */
+    let prevHandCount = 0;
+
+    /* ── helpers ── */
+    function palmCenter(pts) {
+      const ids = [0, 5, 9, 13, 17];
+      let x = 0, y = 0;
+      ids.forEach(i => { x += pts[i].x; y += pts[i].y; });
+      return { x: x / ids.length, y: y / ids.length };
     }
 
+    function placeVid(vid, nx, ny) {
+      vid.style.left = `${(1 - nx) * window.innerWidth}px`;
+      vid.style.top  = `${ny * window.innerHeight}px`;
+    }
+
+    /* ── main mediapipe callback ── */
     function onResults(res) {
-        cElement.width = vElement.videoWidth;
-        cElement.height = vElement.videoHeight;
-        ctx.save();
-        ctx.clearRect(0, 0, cElement.width, cElement.height);
+      cEl.width  = vEl.videoWidth;
+      cEl.height = vEl.videoHeight;
+      ctx.save();
+      ctx.clearRect(0, 0, cEl.width, cEl.height);
 
-        let fL = false;
-        let fR = false;
+      /* collect ALL detected hands (no open/closed check) */
+      let detectedHands = [];
 
-        n.style.display = 'none';
-        s.style.display = 'none';
+      if (res.multiHandLandmarks && res.multiHandedness) {
+        res.multiHandLandmarks.forEach((pts, i) => {
 
-        if (res.multiHandLandmarks && res.multiHandedness) {
-            res.multiHandLandmarks.forEach((pts, i) => {
-                const label = res.multiHandedness[i].label;
-                const isR = label === 'Right';
-                const idx = isR ? 1 : 0;
+          /* ── draw golden skeleton ── */
+          ctx.save();
+          ctx.shadowBlur  = 18;
+          ctx.shadowColor = '#ff9500';
+          drawConnectors(ctx, pts, HAND_CONNECTIONS, {
+            color: '#ffb830', lineWidth: 3
+          });
+          drawLandmarks(ctx, pts, {
+            color: '#fff8e7', lineWidth: 1, radius: 3
+          });
+          ctx.restore();
 
-                // --- BRIGHT BLUE SKELETON ---
-                ctx.save();
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = '#00fbff';
-                drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#00d4ff', lineWidth: 3});
-                drawLandmarks(ctx, pts, {color: '#ffffff', lineWidth: 1, radius: 2});
-                ctx.restore();
+          /* push every detected hand regardless of gesture */
+          detectedHands.push(palmCenter(pts));
+        });
+      }
 
-                const open = checkOpen(pts);
-                pwr[idx] += open ? 0.05 : -0.15;
-                pwr[idx] = Math.max(0, Math.min(1, pwr[idx]));
+      const numHands = detectedHands.length;
 
-                if (open && !wasOpen[idx]) {
-                    const vid = isR ? s : n;
-                    vid.currentTime = 0;
-                    vid.play();
-                }
-                wasOpen[idx] = open;
+      /* ──────────────────────────────────────────────
+         LOGIC
+         0 hands  → everything fades out
+         1 hand   → Dr.Strange2 (single portal ring)
+         2 hands  → Dr.Strange1 (full portal) — always restart
+      ────────────────────────────────────────────── */
 
-                const wrist = pts[0];
-                const knk = pts[9];
+      const RISE = 0.07;
+      const FALL = 0.12;
 
-                if (pwr[idx] > 0.01) {
-                    if (isR) { 
-                        fR = true;
-                        const tx = (wrist.x + knk.x) / 2;
-                        const ty = (wrist.y + knk.y) / 2;
-                        s.style.left = `${(1 - tx) * window.innerWidth}px`;
-                        s.style.top = `${ty * window.innerHeight}px`;
-                        s.style.display = 'block';
-                        s.style.opacity = pwr[idx]; 
-                    } else { 
-                        fL = true;
-                        const dx = knk.x - wrist.x;
-                        const dy = knk.y - wrist.y;
-                        const tx = knk.x + (dx * 0.8);
-                        const ty = knk.y + (dy * 0.8);
-                        n.style.left = `${(1 - tx) * window.innerWidth}px`;
-                        n.style.top = `${(ty * window.innerHeight) - 120}px`;
-                        n.style.display = 'block';
-                        n.style.opacity = pwr[idx]; 
-                    }
-                }
-            });
+      if (numHands >= 2) {
+
+        /* ── if we just went from <2 to 2 hands, restart video ── */
+        if (prevHandCount < 2) {
+          vBoth.currentTime = 0;
+          vBoth.play();
         }
 
-        if (!fL) {
-            pwr[0] = Math.max(0, pwr[0] - 0.15);
-            if (pwr[0] > 0.01) { n.style.display = 'block'; n.style.opacity = pwr[0]; }
-            wasOpen[0] = false;
+        pwrBoth   = Math.min(1, pwrBoth   + RISE);
+        pwrSingle = Math.max(0, pwrSingle - FALL);
+
+        /* fixed center of screen — does not follow hands */
+        vBoth.style.left = '50%';
+        vBoth.style.top  = '50%';
+
+        vBoth.style.display = 'block';
+        vBoth.style.opacity = pwrBoth;
+
+        /* hide single */
+        vSingle.style.display = 'none';
+        vSingle.pause();
+
+      } else if (numHands === 1) {
+
+        pwrSingle = Math.min(1, pwrSingle + RISE);
+        pwrBoth   = Math.max(0, pwrBoth   - FALL);
+
+        placeVid(vSingle, detectedHands[0].x, detectedHands[0].y);
+
+        vSingle.style.display = 'block';
+        vSingle.style.opacity = pwrSingle;
+        if (vSingle.paused) vSingle.play();
+
+        /* fade out both */
+        if (pwrBoth < 0.01) {
+          vBoth.style.display = 'none';
+          vBoth.pause();
+        } else {
+          vBoth.style.opacity = pwrBoth;
         }
-        if (!fR) {
-            pwr[1] = Math.max(0, pwr[1] - 0.15);
-            if (pwr[1] > 0.01) { s.style.display = 'block'; s.style.opacity = pwr[1]; }
-            wasOpen[1] = false;
-        }
-        ctx.restore();
+
+      } else {
+        /* no hands detected */
+        pwrSingle = Math.max(0, pwrSingle - FALL);
+        pwrBoth   = Math.max(0, pwrBoth   - FALL);
+
+        if (pwrSingle < 0.01) { vSingle.style.display = 'none'; vSingle.pause(); }
+        else vSingle.style.opacity = pwrSingle;
+
+        if (pwrBoth < 0.01)   { vBoth.style.display = 'none'; vBoth.pause(); }
+        else vBoth.style.opacity = pwrBoth;
+      }
+
+      prevHandCount = numHands;
+      ctx.restore();
     }
 
-    const h = new Hands({
-        locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    /* ── mediapipe setup ── */
+    const hands = new Hands({
+      locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
     });
 
-    h.setOptions({
-        maxNumHands: 2,
-        modelComplexity: 1,
-        minDetectionConfidence: 0.65,
-        minTrackingConfidence: 0.65
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.65,
+      minTrackingConfidence: 0.65
     });
 
-    h.onResults(onResults);
+    hands.onResults(onResults);
 
-    const cam = new Camera(vElement, {
-        onFrame: async () => { await h.send({ image: vElement }); },
-        width: 1280, height: 720
+    const cam = new Camera(vEl, {
+      onFrame: async () => { await hands.send({ image: vEl }); },
+      width: 1280, height: 720
     });
     cam.start();
   </script>
